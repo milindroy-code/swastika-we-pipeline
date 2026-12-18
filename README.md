@@ -151,6 +151,21 @@ client one category, which also sets the pitch stage:
 
 Closed accounts are dropped. WebEngage's "Others" total row is ignored. A deposit closes only clients in the no-deposit categories.
 
+## App activity lists (GMs and SMs)
+
+The **📲 App activity** page lists clients by what they did in the app in the **last 1 day** or **last 3 days**:
+
+| Tab | Counted from these WebEngage app events |
+|---|---|
+| Pay-in attempt | `FUNDS_PROCEED_TO_ADD_MOB/_WEB`, `FUNDS_ADD_SCREEN_OPEN_WEB`, `FUNDS_ADD_STATUS_WEB`; *Funds added (app)* comes from `FundsAdded` |
+| Research recommendations | any `RECOMMENDATION_*` event, with the screens they looked at |
+| Referral attempted | `REFER_A_FRIEND_SCREEN_OPENED_MOB` and any `*REFERRAL*` event; *Shared the link* comes from `WHATSAPP_SELECTED_REFERRAL_MOB` |
+| Last login | the client's latest app event of any kind. The app needs an MPIN login to be used, and WebEngage's "Session Started" isn't stored |
+
+GMs see their own clients, with a switch to see everyone. SMs can filter by GM. Each tab has a CSV download, and one Excel file holds all four lists.
+The data comes from the app events the cohort worker fetches, so only clients on the daily lists and in the Sarthi pool are covered, and the lists are as fresh as the last fetch (shown on the page).
+To change the event names, set them under `app_activity:` in `config.yaml`, e.g. `app_activity: {research: {events: ["RECOMMENDATION_*"]}}`. Each pattern is an exact name, a `PREFIX*`, or a `*PART*`.
+
 ## Live market notes
 
 Every 15 minutes the scheduler (or `python run.py market`) builds short, factual talking points:

@@ -24,6 +24,7 @@ from wepipeline.db import set_setting
 from wepipeline.sheet_export import COLUMNS, build_rows, export, update_customer_row
 from wepipeline.insights import customer_insight
 from wepipeline import sarthi
+from wepipeline import app_activity
 from wepipeline.team import save_routine, save_team
 from wepipeline.upload import LIST_TYPES, analyse_upload, assign_upload, batch_rows, batch_workbook, held_count, list_uploads
 from wepipeline.clientdb import available as client_db_available
@@ -77,8 +78,8 @@ me_id = st.sidebar.selectbox("You are", list(labels), format_func=labels.get)
 me = ctx.member(me_id)
 is_manager = ctx.is_sm(me)
 
-pages = (["Team compliance", "Customer list", "Escalations", "Clients", "GM view", "Reports", "Data & admin", "Admin: rules", "Notifications"]
-         if is_manager else ["📞 Call now", "My clients", "Notifications"])
+pages = (["Team compliance", "Customer list", "Escalations", "Clients", "GM view", "📲 App activity", "Reports", "Data & admin", "Admin: rules", "Notifications"]
+         if is_manager else ["📞 Call now", "My clients", "📲 App activity", "Notifications"])
 page = st.sidebar.radio("Page", pages)
 
 if st.sidebar.button("Sync now", width="stretch", help="Pull the client sheet and WebEngage exports, assign clients, check follow-ups"):
@@ -1533,6 +1534,41 @@ def notifications_page(member_id: str) -> None:
             st.caption(f"Delivered via: {n['channels']}")
 
 
+def app_activity_page(viewer_id: str, manager: bool) -> None:
+    """Clients by recent app activity (pay-in attempt, research, referral, last login), with downloads."""
+    c1, c2 = st.columns([1, 2])
+    window = c1.radio("Time range", list(app_activity.WINDOWS), horizontal=True)
+    days = app_activity.WINDOWS[window]
+    if manager:
+        opts = [""] + [m["id"] for m in ctx.callers()]
+        gm = c2.selectbox("GM", opts, format_func=lambda i: "All GMs" if not i else ctx.member(i)["name"])
+    else:
+        gm = None if c2.toggle("Show all clients, not just mine", value=False) else viewer_id
+    f = app_activity.freshness(ctx)
+    if f["last"]:
+        st.caption(f"App activity from WebEngage, fetched up to {f['last'].strftime('%d %b %H:%M')} · "
+                   f"{f['fresh']:,} of {f['tracked']:,} tracked clients fetched in the last day. "
+                   "Only clients on the daily lists and the Sarthi pool are tracked.")
+    else:
+        st.warning("No WebEngage app activity has been fetched yet, so these lists are empty.")
+    tables = app_activity.build(ctx, days, gm or None)
+    s = app_activity.settings(ctx)
+    stamp = ctx.now().strftime("%Y%m%d_%H%M")
+    st.download_button("⬇️ Download all four lists (Excel)", app_activity.workbook(ctx, tables, window),
+                       file_name=f"app_activity_{days}d_{stamp}.xlsx",
+                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    tabs = st.tabs([f"{s[k]['title']} ({len(tables[k])})" for k in app_activity.ORDER])
+    for k, tab in zip(app_activity.ORDER, tabs):
+        with tab:
+            t = tables[k]
+            if t.empty:
+                st.info(f"No clients with this activity in the {window.lower()}.")
+                continue
+            st.dataframe(t, hide_index=True, width="stretch")
+            st.download_button(f"⬇️ Download {s[k]['title'].lower()} (CSV)", t.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"{k}_{days}d_{stamp}.csv", mime="text/csv", key=f"dl_{k}")
+
+
 # ---------------------------------------------------------------- routing
 if page != "📞 Call now":  # the call screen uses the space for the call itself
     st.title(page)
@@ -1544,6 +1580,8 @@ elif page == "My clients":
     caller_leads(me_id)
 elif page == "Notifications":
     notifications_page(me_id)
+elif page == "📲 App activity":
+    app_activity_page(me_id, is_manager)
 elif page == "Team compliance":
     team_compliance()
 elif page == "Escalations":

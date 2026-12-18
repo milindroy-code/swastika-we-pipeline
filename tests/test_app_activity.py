@@ -106,9 +106,9 @@ def test_daily_mail(ctx, monkeypatch):
                         sent.append((to, subject, body, attachments)) or True)
     monkeypatch.setattr("wepipeline.cohorts._recipients", lambda c: {"APP_ACTIVITY_TO": ["a@example.com", "b@example.com"]})
     ev(ctx, "C1", "FUNDS_PROCEED_TO_ADD_MOB", 1)
-    ctx._now = NOW.replace(hour=9, minute=0)
-    assert app_activity.send_daily(ctx)["status"] == "not due"      # before 09:30
-    ctx._now = NOW.replace(hour=9, minute=45)
+    ctx._now = NOW.replace(hour=10, minute=30)
+    assert app_activity.send_daily(ctx)["status"] == "not due"      # before 11:00
+    ctx._now = NOW.replace(hour=11, minute=5)
     assert app_activity.send_daily(ctx)["status"] == "sent"
     assert app_activity.send_daily(ctx)["status"] == "not due"      # once a day
     to, subject, body, files = sent[0]

@@ -440,5 +440,5 @@ reports_dir: data/reports           # EOD reports are also saved here as Markdow
 app_activity:
   mail:
     enabled: true
-    send_at: "09:30"
+    send_at: "11:00"   # or as soon as the scheduler is running after that, the same day
     days: [1, 3]

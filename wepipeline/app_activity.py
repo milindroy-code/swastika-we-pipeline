@@ -166,7 +166,7 @@ def workbook(ctx: Ctx, tables: dict[str, pd.DataFrame], window_label: str) -> by
 
 
 # ---------------------------------------------------------------- the daily email
-MAIL_DEFAULTS = {"enabled": True, "send_at": "09:30", "days": [1, 3], "on_holidays": False, "to": [], "cc": []}
+MAIL_DEFAULTS = {"enabled": True, "send_at": "11:00", "days": [1, 3], "on_holidays": False, "to": [], "cc": []}
 
 
 def mail_settings(ctx: Ctx) -> dict:

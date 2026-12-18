@@ -166,6 +166,8 @@ GMs see their own clients, with a switch to see everyone. SMs can filter by GM. 
 The data comes from the app events the cohort worker fetches, so only clients on the daily lists and in the Sarthi pool are covered, and the lists are as fresh as the last fetch (shown on the page).
 To change the event names, set them under `app_activity:` in `config.yaml`, e.g. `app_activity: {research: {events: ["RECOMMENDATION_*"]}}`. Each pattern is an exact name, a `PREFIX*`, or a `*PART*`.
 
+**Daily email:** each working day at 09:30 the scheduler emails all clients' lists, with one Excel file for the last 1 day and one for the last 3 days. Recipients go in `secrets/recipients.env` as `APP_ACTIVITY_TO=` / `APP_ACTIVITY_CC=` (comma-separated). Time, windows and on/off are under `app_activity: mail:` in `config.yaml`. With no recipients set, nothing is sent.
+
 ## Live market notes
 
 Every 15 minutes the scheduler (or `python run.py market`) builds short, factual talking points:

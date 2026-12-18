@@ -433,3 +433,12 @@ ai_pitch:
   enabled: true                 # used only when Anthropic credentials are available; otherwise rule-based pitches
   model: claude-opus-5-5
 reports_dir: data/reports           # EOD reports are also saved here as Markdown
+
+# App activity lists (📲 App activity page): pay-in attempt, research, referral, last login. Event names can be
+# overridden here (see README). Daily email: all clients, one Excel file per window, on working days at send_at.
+# Recipients: APP_ACTIVITY_TO / APP_ACTIVITY_CC (comma-separated) in secrets/recipients.env, kept out of git.
+app_activity:
+  mail:
+    enabled: true
+    send_at: "09:30"
+    days: [1, 3]

@@ -178,6 +178,13 @@ def tick(ctx: Ctx) -> dict:
         result["routine"] = send_routine_nudges(ctx)
         if now >= ctx.day_end(today) and not _ran(ctx, "eod_report", today):
             result["eod_reports"] = send_eod_reports(ctx, today)
+    from .app_activity import send_daily as send_app_activity
+
+    try:  # the app activity lists email, once a working day (app_activity.mail in config.yaml)
+        result["app_activity_mail"] = send_app_activity(ctx)
+    except Exception as e:
+        log.exception("App activity email failed")
+        result["app_activity_mail"] = {"error": str(e)}
     return result
 
 

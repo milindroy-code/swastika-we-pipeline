@@ -98,3 +98,19 @@ def test_freshness(ctx):
     ctx.conn.execute("INSERT INTO we_fetch (client_id, fetched_to) VALUES (?,?)", ("C1", iso(NOW - timedelta(hours=3))))
     f = app_activity.freshness(ctx)
     assert f["fresh"] == 1 and f["tracked"] == 1 and f["last"] == NOW - timedelta(hours=3)
+
+
+def test_daily_mail(ctx, monkeypatch):
+    sent = []
+    monkeypatch.setattr("wepipeline.notify.send_mail", lambda c, to, subject, body, cc=None, attachments=None:
+                        sent.append((to, subject, body, attachments)) or True)
+    monkeypatch.setattr("wepipeline.cohorts._recipients", lambda c: {"APP_ACTIVITY_TO": ["a@example.com", "b@example.com"]})
+    ev(ctx, "C1", "FUNDS_PROCEED_TO_ADD_MOB", 1)
+    ctx._now = NOW.replace(hour=9, minute=0)
+    assert app_activity.send_daily(ctx)["status"] == "not due"      # before 09:30
+    ctx._now = NOW.replace(hour=9, minute=45)
+    assert app_activity.send_daily(ctx)["status"] == "sent"
+    assert app_activity.send_daily(ctx)["status"] == "not due"      # once a day
+    to, subject, body, files = sent[0]
+    assert to == ["a@example.com", "b@example.com"] and "Pay-in attempt 1" in body
+    assert [f[0] for f in files] == ["app_activity_1d_20261007.xlsx", "app_activity_3d_20261007.xlsx"]

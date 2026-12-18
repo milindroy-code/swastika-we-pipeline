@@ -163,3 +163,56 @@ def workbook(ctx: Ctx, tables: dict[str, pd.DataFrame], window_label: str) -> by
             t = tables.get(k)
             (t if t is not None and not t.empty else pd.DataFrame({"Client code": []})).to_excel(w, sheet_name=s[k]["title"][:31], index=False)
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------- the daily email
+MAIL_DEFAULTS = {"enabled": True, "send_at": "09:30", "days": [1, 3], "on_holidays": False, "to": [], "cc": []}
+
+
+def mail_settings(ctx: Ctx) -> dict:
+    return {**MAIL_DEFAULTS, **((ctx.cfg.get("app_activity") or {}).get("mail") or {})}
+
+
+def mail_recipients(ctx: Ctx) -> tuple[list[str], list[str]]:
+    """APP_ACTIVITY_TO / APP_ACTIVITY_CC in secrets/recipients.env (git-ignored), else app_activity.mail.to / cc."""
+    from .cohorts import _recipients
+
+    env, m = _recipients(ctx), mail_settings(ctx)
+    return env.get("APP_ACTIVITY_TO") or list(m["to"]), env.get("APP_ACTIVITY_CC") or list(m["cc"])
+
+
+def send_daily(ctx: Ctx, force: bool = False) -> dict:
+    """Once a working day at mail.send_at: all clients' lists for each window in mail.days, one Excel file per window."""
+    from .jobs import _mark, _ran
+    from .notify import send_mail
+
+    m, now, today = mail_settings(ctx), ctx.now(), ctx.today()
+    if not force:
+        h, mi = (int(x) for x in str(m["send_at"]).split(":"))
+        if not m["enabled"] or now < now.replace(hour=h, minute=mi, second=0) or _ran(ctx, "app_activity_mail", today):
+            return {"status": "not due"}
+        if not (ctx.is_working_day(today) or m["on_holidays"]):
+            _mark(ctx, "app_activity_mail", today)
+            return {"status": "holiday"}
+    to, cc = mail_recipients(ctx)
+    if not to:
+        if not force:
+            _mark(ctx, "app_activity_mail", today)
+        return {"status": "no recipients"}
+    s, f = settings(ctx), freshness(ctx)
+    lines, files = [], []
+    for days in m["days"]:
+        label = f"Last {days} day" + ("s" if days != 1 else "")
+        tables = build(ctx, int(days))
+        lines.append(f"{label}: " + " · ".join(f"{s[k]['title']} {len(tables[k]):,}" for k in ORDER))
+        files.append((f"app_activity_{days}d_{today:%Y%m%d}.xlsx", workbook(ctx, tables, label)))
+    fresh = (f"App activity fetched from WebEngage up to {f['last']:%d %b %H:%M}." if f["last"]
+             else "No WebEngage app activity has been fetched yet.")
+    body = ("Clients by app activity (pay-in attempt, research recommendations, referral attempted, last login):\n\n"
+            + "\n".join(f"- {x}" for x in lines)
+            + f"\n\n{fresh} Only clients on the daily lists and in the Sarthi pool are tracked. "
+              "The same lists, by GM, are on the dashboard under 📲 App activity.\n")
+    sent = send_mail(ctx, to, f"App activity lists · {today:%d %b %Y}", body, cc=cc, attachments=files)
+    if sent and not force:
+        _mark(ctx, "app_activity_mail", today)
+    return {"status": "sent" if sent else "failed", "to": len(to), "cc": len(cc)}
